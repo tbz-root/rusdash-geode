@@ -88,7 +88,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
 
                 auto currentEtag = std::string(res.header("etag").value_or(""));
 
-                if (!currentEtag.empty() && currentEtag == savedEtag && asp::fs::exists(modPath)) {
+                if (!currentEtag.empty() && currentEtag == savedEtag && std::filesystem::exists(std::filesystem::path(modPath.native()))) {
                     self->continueLoadAssets();
                     return;
                 }
