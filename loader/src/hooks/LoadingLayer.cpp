@@ -81,6 +81,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
                 [self, directUrl]() {
                     auto dlReq = web::WebRequest();
                     dlReq.userAgent("RusDash-Loader");
+                    dlReq.followRedirects(true);
                     dlReq.timeout(asp::Duration::fromSecs(30));
                     dlReq.onProgress([self](web::WebProgress const& prog) {
                         if (auto pct = prog.downloadProgress()) {
@@ -123,6 +124,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
             [directUrl]() {
                 auto headReq = web::WebRequest();
                 headReq.userAgent("RusDash-Loader");
+                headReq.followRedirects(true);
                 headReq.timeout(asp::Duration::fromSecs(8));
                 return headReq.send("HEAD", directUrl);
             },
