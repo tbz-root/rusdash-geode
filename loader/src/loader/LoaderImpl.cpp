@@ -816,6 +816,14 @@ void Loader::Impl::refreshModGraph() {
     auto begin = asp::Instant::now();
 
     m_problems.clear();
+    auto pendingUpdate = dirs::getModsDir() / "tabz.rusdash.geode.update";
+    auto targetMod = dirs::getModsDir() / "tabz.rusdash.geode";
+    if (std::filesystem::exists(std::filesystem::path(pendingUpdate.native()))) {
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path(targetMod.native()), ec);
+        std::filesystem::rename(std::filesystem::path(pendingUpdate.native()), std::filesystem::path(targetMod.native()), ec);
+    }
+
 
     m_loadingState = LoadingState::Queue;
     log::info("Queueing mods");
@@ -853,9 +861,6 @@ void Loader::Impl::refreshModGraph() {
     {
         log::NestScope nest;
         while (!m_modsToLoad.empty() && m_modsToLoad.front()->needsEarlyLoad()) {
-            if (m_modsToLoad.front()->getID() == "tabz.rusdash") {
-                break;
-            }
             auto mod = m_modsToLoad.front();
             m_modsToLoad.pop_front();
             log::info("Loading mod {} {}", mod->getID(), mod->getVersion());
