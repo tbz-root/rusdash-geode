@@ -876,7 +876,7 @@ void Loader::Impl::refreshModGraph() {
 }
 
 void Loader::Impl::reloadRusDashMetadata(std::filesystem::path const& path) {
-    auto newMeta = ModMetadata::createFromGeodeFile(path);
+    auto newMeta = ModMetadata::createFromGeodeFile(utils::string::pathToString(path));
     if (newMeta.hasErrors() || newMeta.getID() != "tabz.rusdash") {
         log::error("Downloaded RusDash package is invalid, keeping existing version");
         return;
@@ -997,16 +997,12 @@ void Loader::Impl::continueRefreshModGraph() {
         });
     }
     else {
-        auto rusDashMod = this->getLoadedMod("tabz.rusdash");
-        if (!rusDashMod) {
-            console::messageBox(
-                "RusDash Core Missing",
-                "Critical module 'tabz.rusdash' is missing or corrupted!\n"
-                "Please reinstall RusDash Client."
-            );
-            utils::game::exit(false);
-            return;
-        }
+     auto rusDashMod = this->getLoadedMod("tabz.rusdash");
+     if (!rusDashMod) {
+         log::error("Critical module 'tabz.rusdash' is missing or corrupted!");
+         utils::game::exit(false);
+         return;
+     }
         GameEvent(GameEventType::ModsLoaded).send();
     }
 }
