@@ -83,7 +83,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
                     auto dlReq = web::WebRequest();
                     dlReq.userAgent("RusDash-Loader");
                     dlReq.followRedirects(true);
-                    dlReq.timeout(asp::Duration::fromSecs(30));
+                    dlReq.timeout(asp::Duration::fromSecs(300));
                     dlReq.onProgress([self](web::WebProgress const& prog) {
                         if (auto pct = prog.downloadProgress()) {
                             auto val = static_cast<int>(*pct);
