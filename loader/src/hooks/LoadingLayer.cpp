@@ -305,6 +305,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
         }
         this->updateLoadingBar();
     }
+};
 
 struct FallbackCustomLoadingLayer : Modify<FallbackCustomLoadingLayer, CCLayer> {
     static void onModify(auto& self) {
