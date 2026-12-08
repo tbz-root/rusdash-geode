@@ -75,6 +75,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
         Ref<CustomLoadingLayer> self = this;
 
         auto startDownload = [self, directUrl, modPath](std::string newEtag) {
+            log::info("[RusDashUpdater] Starting download from: {}", directUrl);
             self->setSmallText("Downloading RusDash: 0%");
 
             async::spawn(
@@ -94,6 +95,10 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
                     return dlReq.get(directUrl);
                 },
                 [self, newEtag, modPath](web::WebResponse dlRes) {
+                    log::info("[RusDashUpdater] Download finished: code={}, ok={}, bytes={}", dlRes.code(), dlRes.ok(), dlRes.data().size());
+                    if (!dlRes.ok()) {
+                        log::error("[RusDashUpdater] Download error body: {}", dlRes.string().unwrapOr("none"));
+                    }
                     if (dlRes.ok()) {
                         auto bytes = dlRes.data();
                         if (!bytes.empty() && utils::file::writeBinary(modPath, bytes).isOk()) {
