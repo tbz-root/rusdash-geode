@@ -876,7 +876,11 @@ void Loader::Impl::refreshModGraph() {
 }
 
 void Loader::Impl::reloadRusDashMetadata(std::filesystem::path const& path) {
-    auto newMeta = ModMetadata::createFromGeodeFile(asp::fs::Path::fromStdPath(path));
+    #ifdef GEODE_IS_WINDOWS
+    auto newMeta = ModMetadata::createFromGeodeFile(geode::utils::string::wideToUtf8(path.wstring()));
+    #else
+    auto newMeta = ModMetadata::createFromGeodeFile(path.string());
+    #endif
     if (newMeta.hasErrors() || newMeta.getID() != "tabz.rusdash") {
         log::error("Downloaded RusDash package is invalid, keeping existing version");
         return;
