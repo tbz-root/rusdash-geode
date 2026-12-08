@@ -3,10 +3,6 @@ name: Lint codebase
 on:
   workflow_dispatch:
   pull_request:
-  push:
-    branches:
-    - '**'              # every branch
-    - '!no-build-**'    # unless marked as no-build
 
 env:
   CPM_SOURCE_CACHE: ${{ github.workspace }}/cpm-cache
