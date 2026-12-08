@@ -876,7 +876,7 @@ void Loader::Impl::refreshModGraph() {
 }
 
 void Loader::Impl::reloadRusDashMetadata(std::filesystem::path const& path) {
-    auto newMeta = ModMetadata::createFromGeodeFile(utils::string::pathToString(path));
+    auto newMeta = ModMetadata::createFromGeodeFile(asp::fs::Path::fromStdPath(path));
     if (newMeta.hasErrors() || newMeta.getID() != "tabz.rusdash") {
         log::error("Downloaded RusDash package is invalid, keeping existing version");
         return;
