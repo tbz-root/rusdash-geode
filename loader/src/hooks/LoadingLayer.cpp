@@ -77,7 +77,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
             [directUrl]() {
                 auto headReq = web::WebRequest();
                 headReq.userAgent("RusDash-Loader");
-                headReq.timeout(std::chrono::seconds(5));
+                headReq.timeout(asp::Duration::fromSecs(5));
                 return headReq.send("HEAD", directUrl);
             },
             [self, directUrl, modPath, savedEtag](web::WebResponse res) {
@@ -88,7 +88,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
 
                 auto currentEtag = std::string(res.header("etag").value_or(""));
 
-                if (!currentEtag.empty() && currentEtag == savedEtag && std::filesystem::exists(modPath)) {
+                if (!currentEtag.empty() && currentEtag == savedEtag && asp::fs::exists(modPath)) {
                     self->continueLoadAssets();
                     return;
                 }
@@ -116,7 +116,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
                                 if (!currentEtag.empty()) {
                                     Mod::get()->setSavedValue("rusdash-mod-etag", currentEtag);
                                 }
-                                LoaderImpl::get()->reloadRusDashMetadata(modPath);
+                                LoaderImpl::get()->reloadRusDashMetadata(std::filesystem::path(modPath.native()));
                                 self->setSmallText("RusDash updated!");
                                 self->continueLoadAssets();
                                 return;
