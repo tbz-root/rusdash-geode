@@ -1,11 +1,12 @@
 #pragma once
 
-#include <string>
-#include <matjson.hpp>
 #include <Geode/loader/Event.hpp>
 #include <Geode/utils/function.hpp>
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/web.hpp>
+#include <string>
+#include <variant>
+#include <matjson.hpp>
 
 namespace geode::updater {
     using UpdateFinished = std::monostate;
@@ -13,16 +14,16 @@ namespace geode::updater {
     using UpdateFailed = std::string;
     using UpdateStatus = std::variant<UpdateFinished, UpdateProgress, UpdateFailed>;
 
-    class ResourceDownloadEvent : public ThreadSafeEvent<ResourceDownloadEvent, bool(UpdateStatus const&)> {
+    class ResourceDownloadEvent : public Event<ResourceDownloadEvent, bool(UpdateStatus const&)> {
     public:
         // listener params status
-        using ThreadSafeEvent::ThreadSafeEvent;
+        using Event::Event;
     };
 
-    class LoaderUpdateEvent : public ThreadSafeEvent<LoaderUpdateEvent, bool(UpdateStatus const&)> {
+    class LoaderUpdateEvent : public Event<LoaderUpdateEvent, bool(UpdateStatus const&)> {
     public:
         // listener params status
-        using ThreadSafeEvent::ThreadSafeEvent;
+        using Event::Event;
     };
 
     void updateSpecialFiles();

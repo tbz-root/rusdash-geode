@@ -26,13 +26,16 @@
 #ifndef __CCHTTPREQUEST_H__
 #define __CCHTTPREQUEST_H__
 
-#include "../../include/cocos2d.h"
+#include "../../cocoa/CCObject.h"
 #include "../ExtensionMacros.h"
 
 #include "HttpRequest.h"
 #include "HttpResponse.h"
 
 NS_CC_EXT_BEGIN
+
+// @note RobTop Addition
+class CCThreadPool;
 
 /**
  * @addtogroup Network
@@ -115,10 +118,12 @@ public:
     size_t availableThreadCount();
 
 public:
+    // @note RobTop Addition
+    CCThreadPool* _threadPool;
     int _timeoutForConnect;
     int _timeoutForRead;
 
-    // gd::string reqId;
+    // std::string reqId;
 };
 
 // end of Network group

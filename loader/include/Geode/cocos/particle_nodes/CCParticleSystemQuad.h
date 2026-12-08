@@ -119,7 +119,7 @@ struct ParticleStruct
     float frictionRot = .0f;
     float frictionRotVar = .0f;
 
-    gd::string sFrame;
+    std::string sFrame;
 };
 
 /**
@@ -155,6 +155,10 @@ public:
 
     // @note Robtop Addition
     CCRect m_tTextureRect;
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+    // @note Robtop Addition
+    float m_unkFloat;
+#endif
     // @note Robtop Addition
     ccColor4B m_tQuadColor;
     // @note Robtop Addition

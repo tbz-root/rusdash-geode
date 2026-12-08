@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/cocos/extensions/network/HttpResponse.h>
 
 using namespace geode::prelude;
 
@@ -9,6 +10,8 @@ using namespace geode::prelude;
 ///
 /// This fix simply retains the touch dispatcher until it's safe to destroy it.
 struct CCDirectorTouchUBFix : Modify<CCDirectorTouchUBFix, CCDirector> {
+    GEODE_FORWARD_COMPAT_DISABLE_HOOKS("CCDirectorTouchUBFix")
+
     void destructor() {
         Ref _{m_pTouchDispatcher};
         CCDirector::~CCDirector();

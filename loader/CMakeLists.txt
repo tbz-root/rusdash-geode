@@ -20,25 +20,30 @@ endif()
 
 # https://stackoverflow.com/a/63924044/9124836
 # https://stackoverflow.com/a/72396471
-execute_process(
-	COMMAND git describe --always --dirty
-	WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-	OUTPUT_VARIABLE GEODE_COMMIT_HASH
-	OUTPUT_STRIP_TRAILING_WHITESPACE
-	ERROR_QUIET
-)
+
+if (NOT DEFINED GEODE_COMMIT_HASH)
+	execute_process(
+		COMMAND git describe --always --dirty
+		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+		OUTPUT_VARIABLE GEODE_COMMIT_HASH
+		OUTPUT_STRIP_TRAILING_WHITESPACE
+		ERROR_QUIET
+	)
+endif()
 
 if (NOT GEODE_COMMIT_HASH)
 	set(GEODE_COMMIT_HASH "(?)")
 endif()
 
-execute_process(
-	COMMAND git describe --always --dirty
-	WORKING_DIRECTORY ${GEODE_BINDINGS_REPO_PATH}
-	OUTPUT_VARIABLE GEODE_BINDINGS_COMMIT_HASH
-	OUTPUT_STRIP_TRAILING_WHITESPACE
-	ERROR_QUIET
-)
+if (NOT DEFINED GEODE_BINDINGS_COMMIT_HASH)
+	execute_process(
+		COMMAND git describe --always --dirty
+		WORKING_DIRECTORY ${GEODE_BINDINGS_REPO_PATH}
+		OUTPUT_VARIABLE GEODE_BINDINGS_COMMIT_HASH
+		OUTPUT_STRIP_TRAILING_WHITESPACE
+		ERROR_QUIET
+	)
+endif()
 
 if (NOT GEODE_BINDINGS_COMMIT_HASH)
 	set(GEODE_BINDINGS_COMMIT_HASH "(?)")
@@ -77,7 +82,6 @@ file(GLOB SOURCES CONFIGURE_DEPENDS
 	src/ui/mods/settings/*.cpp
 	src/ui/mods/test/*.cpp
 	src/ui/*.cpp
-	src/c++stl/*.cpp
 	hash/hash.cpp
 )
 
@@ -212,9 +216,20 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 
 if (APPLE)
 	# For profiling
-	target_compile_options(${PROJECT_NAME} PUBLIC "-ftime-trace")
+	# target_compile_options(${PROJECT_NAME} PUBLIC "-ftime-trace")
 	# target_link_options(${PROJECT_NAME} PRIVATE "-Wl,-e,_dynamicInit")
 	#set_property(TARGET ${PROJECT_NAME} PROPERTY RULE_LAUNCH_COMPILE "${CMAKE_COMMAND} -E time")
+endif()
+
+if (ANDROID)
+	if (CMAKE_BUILD_TYPE STREQUAL "Release")
+		add_custom_command(
+			TARGET "${PROJECT_NAME}" POST_BUILD
+			DEPENDS "${PROJECT_NAME}"
+			COMMAND $<$<CONFIG:release>:${CMAKE_STRIP}>
+			ARGS -S $<TARGET_FILE:${PROJECT_NAME}>
+		)
+	endif()
 endif()
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC GEODE_EXPORTING MAT_JSON_EXPORTING)
@@ -227,10 +242,13 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 # set GEODE_MOD_ID for loader itself
 target_compile_definitions(${PROJECT_NAME} PRIVATE GEODE_MOD_ID="geode.loader")
 
+# fixes warnings about mismatch in visibility/dllimport
+target_compile_definitions(GeodeBindings PRIVATE GEODE_EXPORTING)
+
 # These are only needed for building source :-)
 if (NOT GEODE_BUILDING_DOCS)
 	# Markdown support
-	CPMAddPackage("gh:mity/md4c#release-0.5.2")
+	CPMAddPackage("gh:mity/md4c@0.6.0")
 
 	# Zip support (needed for in-memory streams, which zlib's minizip doesn't support)
 	set(MZ_ZSTD ON CACHE INTERNAL "")
@@ -267,8 +285,9 @@ if (NOT GEODE_BUILDING_DOCS)
 
 	set(SIMDUTF_TESTS OFF)
 	set(SIMDUTF_TOOLS OFF)
-	CPMAddPackage("gh:simdutf/simdutf@8.0.0")
-	CPMAddPackage("gh:fastfloat/fast_float@8.2.3")
+	set(SIMDUTF_CXX_STANDARD 23)
+	CPMAddPackage("gh:simdutf/simdutf@9.3.2")
+	CPMAddPackage("gh:fastfloat/fast_float@8.3.2")
 
 	target_include_directories(${PROJECT_NAME} PRIVATE ${md4c_SOURCE_DIR}/src)
 
@@ -347,9 +366,11 @@ elseif (WIN32)
 
 	target_compile_definitions(${PROJECT_NAME} PUBLIC ISOLATION_AWARE_ENABLED=1)
 
+	# disable "skipping imported DllMain symbol" warning for xinput
 	if (MSVC)
-		# disable warnings about CCNode::setID
-		target_link_options(${PROJECT_NAME} PUBLIC /ignore:4217)
+		target_link_options(${PROJECT_NAME} PUBLIC "/IGNORE:importeddllmain")
+	elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		target_link_options(${PROJECT_NAME} PUBLIC "-Wl,/IGNORE:importeddllmain")
 	endif()
 
 	set(LAUNCHER_TARGET ProxyLoader Updater)
@@ -357,27 +378,24 @@ endif()
 
 add_subdirectory(test)
 
-# Add install target on CLI >= 2.10.0 (which adds `geode profile path`)
+# Add install target using CLI
 if (NOT GEODE_BUILDING_DOCS)
-	# nest this because when building docs GEODE_CLI_VERSION is not defined
-	if (${GEODE_CLI_VERSION} VERSION_GREATER_EQUAL "2.10.0")
-		execute_process(
-			COMMAND ${GEODE_CLI} profile path -d
-			OUTPUT_VARIABLE GEODE_PROFILE_GD_PATH
-			RESULT_VARIABLE GEODE_PROFILE_GD_PATH_RESULT
+	execute_process(
+		COMMAND ${GEODE_CLI} profile path -d
+		OUTPUT_VARIABLE GEODE_PROFILE_GD_PATH
+		RESULT_VARIABLE GEODE_PROFILE_GD_PATH_RESULT
+	)
+	if (${GEODE_PROFILE_GD_PATH_RESULT} EQUAL 0)
+		string(STRIP ${GEODE_PROFILE_GD_PATH} GEODE_PROFILE_GD_PATH)
+		install(
+			TARGETS geode-loader ${LAUNCHER_TARGET}
+			RUNTIME
+			DESTINATION "${GEODE_PROFILE_GD_PATH}"
 		)
-		if (${GEODE_PROFILE_GD_PATH_RESULT} EQUAL 0)
-			string(STRIP ${GEODE_PROFILE_GD_PATH} GEODE_PROFILE_GD_PATH)
-			install(
-				TARGETS geode-loader ${LAUNCHER_TARGET}
-				RUNTIME
-				DESTINATION "${GEODE_PROFILE_GD_PATH}"
-			)
-			file(GLOB RESOURCE_FILES ${GEODE_BIN_PATH}/nightly/resources/*.*)
-			install(
-				FILES ${RESOURCE_FILES}
-				DESTINATION "${GEODE_PROFILE_GD_PATH}/geode/resources/geode.loader"
-			)
-		endif()
+		file(GLOB RESOURCE_FILES ${GEODE_BIN_PATH}/nightly/resources/*.*)
+		install(
+			FILES ${RESOURCE_FILES}
+			DESTINATION "${GEODE_PROFILE_GD_PATH}/geode/resources/geode.loader"
+		)
 	endif()
 endif()

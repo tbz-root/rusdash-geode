@@ -177,10 +177,21 @@ public:
      */
     float getScaleY() const;
 
+    // @note RobTop Addition
 	virtual void pollInputEvents();
 
     // @note RobTop Addition
+	virtual CCPoint getMousePosition() const;
+
+    // @note RobTop Addition
+#if defined(GEODE_IS_MACOS) || defined(GEODE_IS_IOS)
+    virtual double getPlatformTimestamp() = 0;
+#else
     double getPlatformTimestamp();
+#endif
+
+    // @note RobTop Addition
+    void handleRightClick(float, float);
 
 protected:
 	void updateDesignResolutionSize();

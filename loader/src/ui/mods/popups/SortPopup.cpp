@@ -1,50 +1,54 @@
 #include "SortPopup.hpp"
 
+#include <Geode/ui/Label.hpp>
+
 bool SortPopup::init(ModListSource* src) {
-    if (!GeodePopup::init(230.f, 165.f))
-        return false;
-    
+    auto opts = src->getSortingOptions();
+    auto height = opts.size() * 25.0f;
+
+    if (!GeodePopup::init(230.0f, 50.0f + height)) return false;
+
     m_noElasticity = true;
     m_source = src;
 
     this->setTitle("Search Sorting");
 
     auto container = CCNode::create();
-    container->setContentSize({ 200, 115 });
+    container->setContentSize({ 200.0f, height });
 
-    for (auto const& [sort, name] : src->getSortingOptions()) {
-        auto node = CCMenu::create();
-        node->setContentSize({ container->getContentWidth(), 22 });
+    for (auto& [sort, name] : opts) {
+        auto node = CCNode::create();
+        node->setContentSize({ container->getContentWidth(), 22.0f });
 
-        auto toggle = CCMenuItemToggler::createWithStandardSprites(
-            this, menu_selector(SortPopup::onSelect), .6f
-        );
-        toggle->m_notClickable = true;
+        auto toggle = Toggler::createWithStandardSprites(0.6f, [this](Toggler* sender, bool toggled) {
+            sender->setToggled(!toggled);
+            this->onSelect(sender);
+        });
         toggle->setTag(sort);
         if (src->getSort() == sort) {
-            toggle->toggle(true);
+            toggle->setToggled(true);
             m_selected = sort;
         }
-        node->addChildAtPosition(toggle, Anchor::Left, ccp(15, 0));
+        node->addChildAtPosition(toggle, Anchor::Left, {15.0f, 0.0f});
         m_options.push_back(toggle);
 
-        auto label = CCLabelBMFont::create(name.c_str(), "bigFont.fnt");
+        auto label = Label::create(std::move(name), "bigFont.fnt");
         label->setScale(.5f);
-        node->addChildAtPosition(label, Anchor::Left, ccp(30, 0), ccp(0, .5f));
+        node->addChildAtPosition(label, Anchor::Left, {30.0f, 0.0f}, {0.0f, 0.5f});
 
         container->addChild(node);
     }
 
     container->setLayout(ColumnLayout::create()->setAxisReverse(true));
-    m_mainLayer->addChildAtPosition(container, Anchor::Center, ccp(0, -5), ccp(.5f, .5f));
+    m_mainLayer->addChildAtPosition(container, Anchor::Center, {0.0f, -10.0f}, {0.5f, 0.5f});
 
     return true;
 }
 
 void SortPopup::onSelect(CCObject* sender) {
-    m_selected = static_cast<CCMenuItemToggler*>(sender)->getTag();
+    m_selected = sender->getTag();
     for (auto option : m_options) {
-        option->toggle(m_selected == option->getTag());
+        option->setToggled(m_selected == option->getTag());
     }
 }
 

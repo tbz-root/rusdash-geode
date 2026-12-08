@@ -1,11 +1,11 @@
 #include "../ui/mods/ModsLayer.hpp"
 #include <Geode/loader/GameEvent.hpp>
 #include <Geode/modify/MenuLayer.hpp>
-#include <Geode/modify/Modify.hpp>
 #include <Geode/modify/IDManager.hpp>
 #include <Geode/utils/NodeIDs.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/ui/Notification.hpp>
+#include <Geode/ui/Label.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/PopupManager.hpp>
 #include <Geode/ui/MDPopup.hpp>
@@ -21,6 +21,17 @@
 using namespace geode::prelude;
 
 #pragma warning(disable : 4217)
+
+std::string geode::modifier::ModifyError::toString() const {
+    switch (m_value) {
+        case Unknown:
+            return "Unknown error";
+        case HookNotFound:
+            return "Hook not found";
+        case ModNotFound:
+            return "Mod not found";
+    }
+}
 
 static size_t FOUND_MOD_UPDATES = 0;
 static size_t FOUND_MOD_DEPRECATIONS = 0;
@@ -155,7 +166,7 @@ struct CustomMenuLayer : Modify<CustomMenuLayer, MenuLayer> {
                 "OK",
                 nullptr,
                 [](auto, bool btn2) {},
-                false
+                350.f
             );
 
             popup->m_noElasticity = true;
@@ -167,21 +178,19 @@ struct CustomMenuLayer : Modify<CustomMenuLayer, MenuLayer> {
         if (!isSafeMode && !shownTriedToLoadDlls) {
             shownTriedToLoadDlls = true;
             if (LoaderImpl::get()->userTriedToLoadDLLs()) {
-                Loader::get()->queueInMainThread([] {
-                    auto popup = FLAlertLayer::create(
-                        "Hold up!",
-                        "It appears that you have tried to <cr>load DLLs</c> with Geode. "
-                        "Please note that <cy>Geode is incompatible with ALL DLLs</c>, "
-                        "as they can cause Geode mods to <cr>error</c>, or even "
-                        "<cr>crash</c>.\n\n"
-                        "Remove the DLLs / other mod loaders you have, or <cr>proceed at "
-                        "your own risk.</c>",
-                        "OK"
-                    );
+                auto popup = PopupManager::get().quickPopup(
+                    "Hold up!",
+                    "It appears that you have tried to <cr>load DLLs</c> with Geode. "
+                    "Please note that <cy>Geode is incompatible with ALL DLLs</c>, "
+                    "as they can cause Geode mods to <cr>error</c>, or even "
+                    "<cr>crash</c>.\n\n"
+                    "Remove the DLLs / other mod loaders you have, or <cr>proceed at "
+                    "your own risk.</c>",
+                    "OK"
+                );
 
-                    popup->m_noElasticity = true;
-                    popup->show();
-                });
+                popup->m_noElasticity = true;
+                popup.showQueue();
             }
         }
 
@@ -190,17 +199,15 @@ struct CustomMenuLayer : Modify<CustomMenuLayer, MenuLayer> {
         if (updater::isNewUpdateDownloaded() && !shownUpdateInfo) {
             shownUpdateInfo = true;
 
-            Loader::get()->queueInMainThread([] {
-                auto popup = FLAlertLayer::create(
-                    "Update downloaded",
-                    "A new <cy>update</c> for Geode has been installed! "
-                    "Please <cy>restart the game</c> to apply.",
-                    "OK"
-                );
+            auto popup = PopupManager::get().quickPopup(
+                "Update downloaded",
+                "A new <cy>update</c> for Geode has been installed! "
+                "Please <cy>restart the game</c> to apply.",
+                "OK"
+            );
 
-                popup->m_noElasticity = true;
-                popup->show();
-            });
+            popup->m_noElasticity = true;
+            popup.showQueue();
         }
 
         // show crash info
@@ -212,26 +219,46 @@ struct CustomMenuLayer : Modify<CustomMenuLayer, MenuLayer> {
         ) {
             shownLastCrash = true;
 
-            // open the dialog a frame later (after the scene is set) for proper key priority
-            Loader::get()->queueInMainThread([] {
-                auto popup = createQuickPopup(
-                    "Crashed",
-                    "It appears that the last session crashed. Would you like to "
-                    "open the <cy>crashlog folder</c>?",
-                    "No",
-                    "Yes",
-                    [](auto, bool btn2) {
-                        if (btn2) {
-                            file::openFolder(dirs::getCrashlogsDir());
-                        }
-                    },
-                    false,
-                    false
-                );
-                popup->m_noElasticity = true;
+            auto popup = PopupManager::get().quickPopup(
+                "Crashed",
+                "It appears that the last session crashed. Would you like to "
+                "open the <cy>crashlog folder</c>?",
+                "No",
+                "Yes",
+                [](auto, bool btn2) {
+                    if (btn2) {
+                        file::openFolder(dirs::getCrashlogsDir());
+                    }
+                }
+            );
 
-                popup->show();
-            });
+            popup->m_noElasticity = true;
+            popup.showQueue();
+        }
+
+        // show unsupported warning
+        // this is dedicated to everyone forcing this to run on GD versions 
+        // that don't have Geode support at all (e.g. 2.2090)
+        static bool shownUnsupportedWarning = false;
+        if (
+            !shownUnsupportedWarning &&
+            Loader::get()->getGameVersion() != GEODE_STR(GEODE_GD_VERSION)
+        ) {
+            shownUnsupportedWarning = true;
+
+            auto popup = PopupManager::get().quickPopup(
+                "Update GD",
+                fmt::format("Geode needs Geometry Dash <cg>{}</c>,\n"
+                "but you have GD <cr>{}</c>.\n\nPlease update <cy>Geometry Dash</c>\n"
+                "to avoid crashes.", GEODE_STR(GEODE_GD_VERSION), LoaderImpl::get()->getGameVersion()),
+                "OK",
+                nullptr,
+                [](auto, bool btn2) {},
+                330.f
+            );
+
+            popup->m_noElasticity = true;
+            popup.showQueue();
         }
 
         // Check for mod updates
@@ -242,7 +269,7 @@ struct CustomMenuLayer : Modify<CustomMenuLayer, MenuLayer> {
 
             m_fields->m_updateCheckTask.spawn(ModsLayer::checkInstalledModsForUpdates(), [this](auto result) {
                 if (result.isOk()) {
-                    auto updatesFound = result.unwrap();
+                    auto& updatesFound = result.unwrap();
                     if (updatesFound.modsWithUpdates.size() || updatesFound.modsWithDeprecations.size()) {
                         if (updatesFound.modsWithUpdates.size()) {
                             log::info(
@@ -302,7 +329,7 @@ struct CustomMenuLayer : Modify<CustomMenuLayer, MenuLayer> {
             icon->setScale(.65f);
 
             if (count > 0) {
-                auto countLabel = CCLabelBMFont::create(std::to_string(count).c_str(), "bigFont.fnt");
+                auto countLabel = Label::create(std::to_string(count), "bigFont.fnt");
                 countLabel->setScale(.5f);
                 icon->addChildAtPosition(countLabel, Anchor::Center);
             }

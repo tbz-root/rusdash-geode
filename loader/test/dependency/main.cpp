@@ -1,7 +1,7 @@
 #include <Geode/Loader.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #define GEODE_DEFINE_EVENT_EXPORTS
-#include <Geode/loader/Dispatch.hpp>
+#include <Geode/loader/EventExport.hpp>
 #include <Geode/Bindings.hpp>
 #include "main.hpp"
 
@@ -133,7 +133,7 @@ class MySettingValue;
 // }
 
 struct MyMenuLayer : Modify<MyMenuLayer, MenuLayer> {
-    void onMoreGames(CCObject*) {
+    void onNewgrounds(CCObject*) {
         TestEvent().send("Event system works!");
         if (Mod::get()->getSettingValue<bool>("its-raining-after-all")) {
             FLAlertLayer::create("Damn", ":(", "OK")->show();
@@ -197,6 +197,32 @@ Result<int> api::addNumbers(int a, int b) {
     return Ok(a + b);
 }
 
+Result<int> api::addNumbers(int a, int b, int c) {
+    return Ok(a + b + c);
+}
+
+float api::addNumbers(float a, float b) {
+    return a + b;
+}
+
 Result<int> api::Test::addNumbers(int a, int b) {
     return Ok(a + b);
+}
+
+int api::Test::withDefaultArgs(int a, int b) {
+    return a + b;
+}
+
+int api::Test::asStatic(int a, int b) {
+    return a + b;
+}
+
+int api::Test::constQualified(int a) const {
+    return a + 1;
+}
+
+int api::randomNumber() {
+    // chosen by fair dice roll.
+    // guaranteed to be random.
+    return 4;
 }

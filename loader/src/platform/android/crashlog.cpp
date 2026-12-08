@@ -5,6 +5,7 @@
 #include <Geode/utils/string.hpp>
 #include <Geode/utils/ZStringView.hpp>
 #include <tulip/TulipHook.hpp>
+#include <asp/fs/fs.hpp>
 #include <thread>
 #include <dlfcn.h>
 #include <cxxabi.h>
@@ -140,8 +141,11 @@ public:
 
         // Read saved registers from stack
         uint64_t new_fp, new_pc;
-        memory->Read64(cfa - 16, &new_fp); // X29
-        memory->Read64(cfa - 8, &new_pc);  // X30
+
+        // X29
+        if (!memory->Read64(cfa - 16, &new_fp)) return false;
+        // X30
+        if (!memory->Read64(cfa - 8, &new_pc)) return false;
 
         // Apply unwind
         regs->set_sp(cfa);
@@ -153,11 +157,8 @@ public:
         uint32_t cfa = sp + 0x80;
 
         uint32_t new_fp, new_pc;
-        memory->Read32(cfa - 4, &new_fp);
-        memory->Read32(cfa - 8, &new_pc);
-
-        // Thumb fix
-        new_pc |= 1;
+        if (!memory->Read32(cfa - 8, &new_fp)) return false;
+        if (!memory->Read32(cfa - 4, &new_pc)) return false;
 
         // Apply unwind
         regs->set_sp(cfa);
@@ -300,7 +301,7 @@ std::vector<Register> CrashContext::getRegisters() {
     return registers;
 }
 
-std::string_view CrashContext::getGeodeBinaryName() {
+asp::fs::PathView CrashContext::getGeodeBinaryName() {
     return "Geode.so";
 }
 
@@ -459,13 +460,13 @@ bool crashlog::setupPlatformHandler() {
         std::thread(&handlerThread).detach();
     }
 
-    std::filesystem::remove(crashlog::getCrashLogDirectory() / "lastSessionDidCrash");
-    std::filesystem::remove(crashlog::getCrashLogDirectory() / "last-pid");
+    (void) asp::fs::remove(crashlog::getCrashLogDirectory() / "lastSessionDidCrash");
+    (void) asp::fs::remove(crashlog::getCrashLogDirectory() / "last-pid");
 
     auto crashIndicatorPath = crashlog::getCrashLogDirectory() / crashIndicatorFilename;
-    if (std::filesystem::exists(crashIndicatorPath)) {
+    if (crashIndicatorPath.exists()) {
         s_lastLaunchCrashed = true;
-        std::filesystem::remove(crashIndicatorPath);
+        (void) asp::fs::remove(crashIndicatorPath);
     }
 
     return true;
@@ -477,6 +478,6 @@ bool crashlog::didLastLaunchCrash() {
     return s_lastLaunchCrashed;
 }
 
-std::filesystem::path crashlog::getCrashLogDirectory() {
+asp::fs::Path crashlog::getCrashLogDirectory() {
     return dirs::getGeodeDir() / "crashlogs";
 }

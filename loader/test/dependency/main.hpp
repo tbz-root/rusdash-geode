@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Geode/loader/Event.hpp>
-#include <Geode/loader/Dispatch.hpp>
+#include <Geode/loader/EventExport.hpp>
 #include <Geode/binding/GJGarageLayer.hpp>
 
 using namespace geode::prelude;
@@ -24,10 +24,17 @@ using namespace geode::prelude;
 namespace api {
     // Important: The function must be declared inline, and return a geode::Result,
     // as it can fail if the api is not available.
-    inline geode::Result<int> addNumbers(int a, int b) GEODE_EVENT_EXPORT(&addNumbers, (a, b));
+    GEODE_EVENT_EXPORT(geode::Result<int>, addNumbers, (int a, int b = 0), (a, b));
+    GEODE_EVENT_EXPORT(geode::Result<int>, addNumbers, (int a, int b, int c), (a, b, c));
+    GEODE_EVENT_EXPORT(float, addNumbers, (float a, float b), (a, b));
+    GEODE_EVENT_EXPORT(int, randomNumber, (), ());
 
     struct Test {
-        geode::Result<int> addNumbers(int a, int b) GEODE_EVENT_EXPORT(&Test::addNumbers, (this, a, b));
+        GEODE_EVENT_EXPORT_MEMBER(Test, geode::Result<int>, addNumbers, (int a, int b), (this, a, b));
+        GEODE_EVENT_EXPORT_MEMBER(Test, int, withDefaultArgs, (int a, int b = 0), (this, a, b));
+        GEODE_EVENT_EXPORT_MEMBER_STATIC(int, asStatic, (int a, int b = 0), (a, b));
+
+        GEODE_EVENT_EXPORT_MEMBER_QUALS(Test, int, constQualified, (int a), const, (this, a));
     };
 }
 

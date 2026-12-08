@@ -1,7 +1,7 @@
+#include <Geode/loader/ModEvent.hpp>
 #include <Geode/loader/GameEvent.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/PlatformToolbox.hpp>
-#include <cocos2d.h>
 
 #ifdef GEODE_IS_MACOS
 #include <Geode/utils/ObjcHook.hpp>
@@ -51,6 +51,8 @@ $execute {
 #else
 
 struct GameExitHook : Modify<GameExitHook, CCDirector> {
+    GEODE_FORWARD_COMPAT_DISABLE_HOOKS("gameexit hook crashes on 2.209")
+
     void purgeDirector() {
         triggerEvent();
         CCDirector::purgeDirector();
@@ -89,12 +91,12 @@ $on_game(Exiting) {
     // ...
     // _DAT_1801a8530 = uVar4;  <-- this is the address we want!
 
-#if GEODE_COMP_GD_VERSION != 22081
+#if GEODE_COMP_GD_VERSION != 22091
     #pragma message("Unsupported GD version!")
     return;
 #endif
 
-    auto addr = reinterpret_cast<void*>(geode::base::getCocos() + 0x1a8530);
+    auto addr = reinterpret_cast<void*>(geode::base::getCocos() + 0x1b2560);
     auto thread = reinterpret_cast<std::thread*>(addr);
     if (thread->joinable()) thread->detach();
 }

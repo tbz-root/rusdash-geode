@@ -1,9 +1,11 @@
 #pragma once
-
+#include <GUI/CCControlExtension/CCControlUtils.h>
 #include <Geode/Result.hpp>
-#include <string_view>
-#include <cocos-ext.h>
+
+#include <algorithm>
 #include <ccTypes.h>
+#include <fmt/format.h>
+#include <string_view>
 
 namespace geode {
     template<typename T>
@@ -142,4 +144,8 @@ namespace geode {
             }
         }
     };
+
+    inline std::string format_as(const Color& color) {
+        return fmt::format("rgb({}, {}, {})", color.r, color.g, color.b);
+    }
 }
