@@ -117,9 +117,8 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
                                 if (!currentEtag.empty()) {
                                     Mod::get()->setSavedValue("rusdash-mod-etag", currentEtag);
                                 }
-                                LoaderImpl::get()->reloadRusDashMetadata(std::filesystem::path(modPath.native()));
-                                self->setSmallText("RusDash updated!");
-                                self->continueLoadAssets();
+                                self->setSmallText("Restarting RusDash...");
+                                geode::utils::game::restart();
                                 return;
                             }
                         }
