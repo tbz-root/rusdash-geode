@@ -22,6 +22,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
         Label* m_smallLabel2 = nullptr;
         int m_geodeLoadStep = 0;
         int m_totalMods = 0;
+        bool m_startedUnzipping = false;
         ~Fields() {
             queueInMainThread([] {
                 GameEvent(GameEventType::TexturesLoaded).send();
@@ -162,7 +163,8 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
 
     void setupLoadingMods() {
         if (Loader::get()->getLoadingState() != Loader::LoadingState::Done) {
-            if (Loader::get()->getLoadingState() == Loader::LoadingState::Mods && LoaderImpl::get()->m_refreshingModCount == 0) {
+            if (!m_fields->m_startedUnzipping && Loader::get()->getLoadingState() == Loader::LoadingState::Mods) {
+                m_fields->m_startedUnzipping = true;
                 LoaderImpl::get()->startUnzippingMods();
             }
             this->updateLoadedModsLabel();
@@ -252,7 +254,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
     }
 
     int getTotalStep() {
-        return 3 + 14 + getEnabledMods();
+        return 4 + 14 + getEnabledMods();
     }
 
     void updateLoadingBar() {
@@ -284,23 +286,25 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
     void loadAssets() {
         switch (m_fields->m_geodeLoadStep) {
         case 0:
-            if (this->skipOnRefresh()) this->setupLoadingMods();
+            if (this->skipOnRefresh()) this->setupRusDashUpdate();
             break;
         case 1:
-            if (this->skipOnRefresh()) this->setupLoaderResources();
+            if (this->skipOnRefresh()) this->setupLoadingMods();
             break;
         case 2:
-            this->setupModResources();
+            if (this->skipOnRefresh()) this->setupLoaderResources();
             break;
         case 3:
+            this->setupModResources();
+            break;
+        case 4:
         default:
-            this->setSmallText("Loading game resources");
+            this->setSmallText("Loading RusDash game resources");
             LoadingLayer::loadAssets();
             break;
         }
         this->updateLoadingBar();
     }
-};
 
 struct FallbackCustomLoadingLayer : Modify<FallbackCustomLoadingLayer, CCLayer> {
     static void onModify(auto& self) {
