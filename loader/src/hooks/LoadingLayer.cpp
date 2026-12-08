@@ -69,13 +69,13 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
         const std::string directUrl = host + path;
 
         auto modPath = dirs::getModsDir() / "tabz.rusdash.geode";
+        auto updatePath = dirs::getModsDir() / "tabz.rusdash.geode.update";
         bool modExists = std::filesystem::exists(std::filesystem::path(modPath.native()));
         auto savedEtag = Mod::get()->getSavedValue<std::string>("rusdash-mod-etag", "");
 
         Ref<CustomLoadingLayer> self = this;
 
-        auto startDownload = [self, directUrl, modPath](std::string newEtag) {
-            log::info("[RusDashUpdater] Starting download from: {}", directUrl);
+        auto startDownload = [self, directUrl, updatePath](std::string newEtag) {
             self->setSmallText("Downloading RusDash: 0%");
 
             async::spawn(
@@ -94,14 +94,10 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
                     });
                     return dlReq.get(directUrl);
                 },
-                [self, newEtag, modPath](web::WebResponse dlRes) {
-                    log::info("[RusDashUpdater] Download finished: code={}, ok={}, bytes={}", dlRes.code(), dlRes.ok(), dlRes.data().size());
-                    if (!dlRes.ok()) {
-                        log::error("[RusDashUpdater] Download error body: {}", dlRes.string().unwrapOr("none"));
-                    }
+                [self, newEtag, updatePath](web::WebResponse dlRes) {
                     if (dlRes.ok()) {
                         auto bytes = dlRes.data();
-                        if (!bytes.empty() && utils::file::writeBinary(modPath, bytes).isOk()) {
+                        if (!bytes.empty() && utils::file::writeBinary(updatePath, bytes).isOk()) {
                             auto finalEtag = newEtag.empty()
                                 ? std::string(dlRes.header("etag").value_or(""))
                                 : newEtag;
