@@ -221,6 +221,9 @@ std::vector<std::pair<std::string, JsonExpectedValue>> JsonExpectedValue::proper
 }
 void JsonExpectedValue::checkUnknownKeys() {
     if (this->hasError()) return;
+
+    if (m_impl->scopeName.starts_with("tabz.rusdash/")) return;
+
     for (auto&& [key, _] : this->properties()) {
         if (!m_impl->knownKeys.contains(key)) {
             log::warn("{} contains unknown key \"{}\"", m_impl->scopeName, key);

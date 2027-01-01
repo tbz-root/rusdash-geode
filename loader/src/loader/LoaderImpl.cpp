@@ -801,6 +801,14 @@ void Loader::Impl::findProblems() {
 }
 
 void Loader::Impl::refreshModGraph() {
+    auto pendingUpdate = dirs::getModsDir() / "tabz.rusdash.geode.update";
+    auto targetMod = dirs::getModsDir() / "tabz.rusdash.geode";
+    if (std::filesystem::exists(std::filesystem::path(pendingUpdate.native()))) {
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path(targetMod.native()), ec);
+        std::filesystem::rename(std::filesystem::path(pendingUpdate.native()), std::filesystem::path(targetMod.native()), ec);
+    }
+    
     log::NestScope nest;
 
     if (m_isSetup) {
@@ -811,6 +819,7 @@ void Loader::Impl::refreshModGraph() {
     auto begin = asp::Instant::now();
 
     m_problems.clear();
+
 
     m_loadingState = LoadingState::Queue;
     log::info("Queueing mods");
@@ -848,9 +857,6 @@ void Loader::Impl::refreshModGraph() {
     {
         log::NestScope nest;
         while (!m_modsToLoad.empty() && m_modsToLoad.front()->needsEarlyLoad()) {
-            if (m_modsToLoad.front()->getID() == "tabz.rusdash") {
-                break;
-            }
             auto mod = m_modsToLoad.front();
             m_modsToLoad.pop_front();
             log::info("Loading mod {} {}", mod->getID(), mod->getVersion());
@@ -871,7 +877,11 @@ void Loader::Impl::refreshModGraph() {
 }
 
 void Loader::Impl::reloadRusDashMetadata(std::filesystem::path const& path) {
-    auto newMeta = ModMetadata::createFromGeodeFile(path);
+    #ifdef GEODE_IS_WINDOWS
+    auto newMeta = ModMetadata::createFromGeodeFile(geode::utils::string::wideToUtf8(path.wstring()));
+    #else
+    auto newMeta = ModMetadata::createFromGeodeFile(path.string());
+    #endif
     if (newMeta.hasErrors() || newMeta.getID() != "tabz.rusdash") {
         log::error("Downloaded RusDash package is invalid, keeping existing version");
         return;
@@ -992,16 +1002,12 @@ void Loader::Impl::continueRefreshModGraph() {
         });
     }
     else {
-        auto rusDashMod = this->getLoadedMod("tabz.rusdash");
-        if (!rusDashMod) {
-            console::messageBox(
-                "RusDash Core Missing",
-                "Critical module 'tabz.rusdash' is missing or corrupted!\n"
-                "Please reinstall RusDash Client."
-            );
-            utils::game::exit(false);
-            return;
-        }
+     auto rusDashMod = this->getLoadedMod("tabz.rusdash");
+     if (!rusDashMod) {
+         log::error("Critical module 'tabz.rusdash' is missing or corrupted!");
+         utils::game::exit(false);
+         return;
+     }
         GameEvent(GameEventType::ModsLoaded).send();
     }
 }

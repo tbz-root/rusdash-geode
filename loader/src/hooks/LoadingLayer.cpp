@@ -22,6 +22,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
         Label* m_smallLabel2 = nullptr;
         int m_geodeLoadStep = 0;
         int m_totalMods = 0;
+        bool m_startedUnzipping = false;
         ~Fields() {
             queueInMainThread([] {
                 GameEvent(GameEventType::TexturesLoaded).send();
@@ -61,7 +62,6 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
     }
 
     void setupRusDashUpdate() {
-        this->setSmallText("Checking RusDash updates...");
         this->setSmallText2("RusDash Core");
 
         const std::string host = "https://github.com";
@@ -69,62 +69,79 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
         const std::string directUrl = host + path;
 
         auto modPath = dirs::getModsDir() / "tabz.rusdash.geode";
+        auto updatePath = dirs::getModsDir() / "tabz.rusdash.geode.update";
+        bool modExists = std::filesystem::exists(std::filesystem::path(modPath.native()));
         auto savedEtag = Mod::get()->getSavedValue<std::string>("rusdash-mod-etag", "");
 
         Ref<CustomLoadingLayer> self = this;
+
+        auto startDownload = [self, directUrl, updatePath](std::string newEtag) {
+            self->setSmallText("Downloading RusDash: 0%");
+
+            async::spawn(
+                [self, directUrl]() {
+                    auto dlReq = web::WebRequest();
+                    dlReq.userAgent("RusDash-Loader");
+                    dlReq.followRedirects(true);
+                    dlReq.timeout(asp::Duration::fromSecs(300));
+                    dlReq.onProgress([self](web::WebProgress const& prog) {
+                        if (auto pct = prog.downloadProgress()) {
+                            auto val = static_cast<int>(*pct);
+                            Loader::get()->queueInMainThread([self, val]() {
+                                self->setSmallText(fmt::format("Downloading RusDash: {}%", val));
+                            });
+                        }
+                    });
+                    return dlReq.get(directUrl);
+                },
+                [self, newEtag, updatePath](web::WebResponse dlRes) {
+                    if (dlRes.ok()) {
+                        auto bytes = dlRes.data();
+                        if (!bytes.empty() && utils::file::writeBinary(updatePath, bytes).isOk()) {
+                            auto finalEtag = newEtag.empty()
+                                ? std::string(dlRes.header("etag").value_or(""))
+                                : newEtag;
+                            if (!finalEtag.empty()) {
+                                Mod::get()->setSavedValue("rusdash-mod-etag", finalEtag);
+                            }
+                            self->setSmallText("Restarting RusDash...");
+                            geode::utils::game::restart(true);
+                            return;
+                        }
+                    }
+                    self->continueLoadAssets();
+                }
+            );
+        };
+
+        if (!modExists) {
+            startDownload("");
+            return;
+        }
+
+        this->setSmallText("Checking RusDash updates...");
 
         async::spawn(
             [directUrl]() {
                 auto headReq = web::WebRequest();
                 headReq.userAgent("RusDash-Loader");
-                headReq.timeout(std::chrono::seconds(5));
+                headReq.followRedirects(true);
+                headReq.timeout(asp::Duration::fromSecs(8));
                 return headReq.send("HEAD", directUrl);
             },
-            [self, directUrl, modPath, savedEtag](web::WebResponse res) {
+            [self, savedEtag, startDownload](web::WebResponse res) {
                 if (!res.ok()) {
                     self->continueLoadAssets();
                     return;
                 }
 
                 auto currentEtag = std::string(res.header("etag").value_or(""));
-
-                if (!currentEtag.empty() && currentEtag == savedEtag && std::filesystem::exists(modPath)) {
+                if (!currentEtag.empty() && currentEtag == savedEtag) {
                     self->continueLoadAssets();
                     return;
                 }
 
-                self->setSmallText("Downloading RusDash update: 0%");
-
-                async::spawn(
-                    [self, directUrl]() {
-                        auto dlReq = web::WebRequest();
-                        dlReq.userAgent("RusDash-Loader");
-                        dlReq.onProgress([self](web::WebProgress const& prog) {
-                            if (auto pct = prog.downloadProgress()) {
-                                auto val = static_cast<int>(*pct);
-                                Loader::get()->queueInMainThread([self, val]() {
-                                    self->setSmallText(fmt::format("Downloading RusDash update: {}%", val));
-                                });
-                            }
-                        });
-                        return dlReq.get(directUrl);
-                    },
-                    [self, currentEtag, modPath](web::WebResponse dlRes) {
-                        if (dlRes.ok()) {
-                            auto bytes = dlRes.data();
-                            if (!bytes.empty() && utils::file::writeBinary(modPath, bytes).isOk()) {
-                                if (!currentEtag.empty()) {
-                                    Mod::get()->setSavedValue("rusdash-mod-etag", currentEtag);
-                                }
-                                LoaderImpl::get()->reloadRusDashMetadata(modPath);
-                                self->setSmallText("RusDash updated!");
-                                self->continueLoadAssets();
-                                return;
-                            }
-                        }
-                        self->continueLoadAssets();
-                    }
-                );
+                startDownload(currentEtag);
             }
         );
     }
@@ -162,7 +179,8 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
 
     void setupLoadingMods() {
         if (Loader::get()->getLoadingState() != Loader::LoadingState::Done) {
-            if (Loader::get()->getLoadingState() == Loader::LoadingState::Mods && LoaderImpl::get()->m_refreshingModCount == 0) {
+            if (!m_fields->m_startedUnzipping && Loader::get()->getLoadingState() == Loader::LoadingState::Mods) {
+                m_fields->m_startedUnzipping = true;
                 LoaderImpl::get()->startUnzippingMods();
             }
             this->updateLoadedModsLabel();
@@ -252,7 +270,7 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
     }
 
     int getTotalStep() {
-        return 3 + 14 + getEnabledMods();
+        return 4 + 14 + getEnabledMods();
     }
 
     void updateLoadingBar() {
@@ -284,17 +302,20 @@ struct CustomLoadingLayer : Modify<CustomLoadingLayer, LoadingLayer> {
     void loadAssets() {
         switch (m_fields->m_geodeLoadStep) {
         case 0:
-            if (this->skipOnRefresh()) this->setupLoadingMods();
+            if (this->skipOnRefresh()) this->setupRusDashUpdate();
             break;
         case 1:
-            if (this->skipOnRefresh()) this->setupLoaderResources();
+            if (this->skipOnRefresh()) this->setupLoadingMods();
             break;
         case 2:
-            this->setupModResources();
+            if (this->skipOnRefresh()) this->setupLoaderResources();
             break;
         case 3:
+            this->setupModResources();
+            break;
+        case 4:
         default:
-            this->setSmallText("Loading game resources");
+            this->setSmallText("Loading RusDash game resources");
             LoadingLayer::loadAssets();
             break;
         }
